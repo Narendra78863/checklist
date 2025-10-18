@@ -1,0 +1,326 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Portal | Doer-Portal</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <style>
+        body { background-color: #f8f9fa; }
+        .container { max-width: 1200px; }
+        .header { background-color: #343a40; color: white; padding: 15px; border-radius: 5px 5px 0 0; }
+        .content { background-color: white; padding: 20px; border-radius: 0 0 5px 5px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+
+        /* === Custom Styles for Task List/Scrolling === */
+        .table-wrapper {
+            max-height: 500px; /* Fixed maximum height */
+            overflow-y: auto; /* Enable vertical scrolling */
+            border: 1px solid #dee2e6;
+            border-radius: 0.25rem;
+        }
+        .task-table {
+            width: 100%;
+            margin-bottom: 0; /* Remove margin from Bootstrap table */
+        }
+        .task-table th {
+            /* Make headers sticky inside the scrolling wrapper */
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #343a40; /* Dark background for sticky header */
+            color: white;
+            border-bottom: 2px solid #dee2e6;
+        }
+        .delete-button {
+            background-color: #dc3545; /* Red color for delete */
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+        }
+        .delete-button:hover {
+            background-color: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="header d-flex justify-content-between align-items-center">
+            <h1>Admin Portal: Task Management</h1>
+            <div>
+                <span class="mr-3">Welcome, **<%= userName %>** (<%= userRole %>)</span>
+                <a href="/admin/report" class="btn btn-info btn-sm mr-2">View Task Report</a>
+                <a href="/logout" class="btn btn-danger btn-sm">Logout</a>
+            </div>
+        </div>
+        <div class="content">
+            
+            <% if (message) { %>
+                <div class="alert <%= message.startsWith('Success') ? 'alert-success' : 'alert-danger' %>" role="alert">
+                    <%= message %>
+                </div>
+            <% } %>
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="mb-0">📋 Existing Recurring Tasks</h2>
+                <button class="btn btn-success" data-toggle="modal" data-target="#assignTaskModal">
+                    ➕ Assign New Task
+                </button>
+            </div>
+            <hr class="mt-2 mb-4">
+            
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                
+                <div class="input-group" style="width: 300px;">
+                    <input type="text" class="form-control" id="taskSearch" placeholder="Search ID, Workstation, Description...">
+                    <div class="input-group-append">
+                        <span class="input-group-text">🔍</span>
+                    </div>
+                </div>
+
+                <h4 class="mb-0">Pending Tasks: <span class="badge badge-warning" id="pendingCount"><%= pendingCount || '--' %></span></h4>
+            </div>
+            <% if (baseTasks.length === 0) { %>
+                <p>No recurring tasks have been assigned yet.</p>
+            <% } else { %>
+                <div class="table-wrapper">
+                    <table class="table task-table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Workstation</th>
+                                <th>Description</th>
+                                <th>Doer</th>
+                                <th>Frequency</th>
+                                <th>Timeline</th>
+                                <th>Start Date</th>
+                                <th>Assigned By</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% baseTasks.forEach(task => { %>
+                                <tr>
+                                    <td><%= task.id %></td>
+                                    <td><%= task.workstation %></td>
+                                    <td><%= task.task_description %></td>
+                                    <td><%= task.doerName %></td>
+                                    <td><%= task.frequency %></td>
+                                    <td><%= task.timeline || 'N/A' %></td>
+                                    <td><%= task.start_date ? task.start_date.toISOString().split('T')[0] : 'N/A' %></td>
+                                    <td><%= task.assigned_by %></td>
+                                    <td class="d-flex">
+                                        <button 
+                                            class="btn btn-warning btn-sm mr-2"
+                                            onclick="openEditModal(
+                                                '<%= task.id %>', 
+                                                '<%= task.workstation %>', 
+                                                '<%= task.task_description %>', 
+                                                '<%= task.doer_id %>', 
+                                                '<%= task.frequency %>', 
+                                                '<%= task.start_date ? task.start_date.toISOString().split('T')[0] : '' %>',
+                                                '<%= task.timeline || '' %>' /* PASS TIMELINE HERE */
+                                            )">
+                                            Edit
+                                        </button>
+                                        
+                                        <form action="/admin/delete-task" method="POST" onsubmit="return confirm('Are you sure you want to PERMANENTLY DELETE this RECURRING task? All associated completed records will also be deleted.');" class="d-inline">
+                                            <input type="hidden" name="taskId" value="<%= task.id %>">
+                                            <button type="submit" class="delete-button">Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } %>
+            </div>
+    </div>
+
+    <div class="modal fade" id="assignTaskModal" tabindex="-1" role="dialog" aria-labelledby="assignTaskModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="assignTaskModalLabel">Assign New Recurring Task</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="/admin/assign-task" method="POST">
+                    <div class="modal-body">
+                        
+                        <div class="form-group">
+                            <label for="doer_id">Assign Doer:</label>
+                            <select class="form-control" id="doer_id" name="doer_id" required>
+                                <option value="">-- Select a Doer --</option>
+                                <% users.forEach(user => { %>
+                                    <option value="<%= user.id %>"><%= user.name %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="workstation">Workstation / Location:</label>
+                            <input type="text" class="form-control" id="workstation" name="workstation" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="task_description">Task Description:</label>
+                            <textarea class="form-control" id="task_description" name="task_description" rows="3" required></textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="start_date">Start Date:</label>
+                            <% const today = new Date().toISOString().split('T')[0]; %>
+                            <input type="date" class="form-control" id="start_date" name="start_date" value="<%= today %>" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="frequency">Frequency:</label>
+                            <select class="form-control" id="frequency" name="frequency" required>
+                                <option value="D" selected>Daily</option>
+                                <option value="W">Weekly</option>
+                                <option value="M">Monthly</option>
+                                <option value="Y">Yearly</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Assign Task</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="editTaskModal" tabindex="-1" role="dialog" aria-labelledby="editTaskModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editTaskModalLabel">Edit Recurring Task</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="editTaskForm" method="POST">
+                    <div class="modal-body">
+                        <input type="hidden" id="editTaskId" name="id">
+                        
+                        <div class="form-group">
+                            <label for="editWorkstation">Workstation/Location:</label>
+                            <input type="text" class="form-control" id="editWorkstation" name="workstation" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="editTaskDescription">Task Description:</label>
+                            <textarea class="form-control" id="editTaskDescription" name="task_description" rows="2" required></textarea>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group col-md-6">
+                                <label for="editDoerId">Assign To (Doer):</label>
+                                <select id="editDoerId" name="doer_id" class="form-control" required>
+                                    <% users.forEach(user => { %>
+                                        <option value="<%= user.id %>"><%= user.name %></option>
+                                    <% }); %>
+                                </select>
+                            </div>
+                            <div class="form-group col-md-6">
+                                <label for="editFrequency">Frequency:</label>
+                                <select id="editFrequency" name="frequency" class="form-control" required>
+                                    <option value="Daily">Daily</option>
+                                    <option value="Weekly">Weekly</option>
+                                    <option value="Monthly">Monthly</option>
+                                    <option value="Once">Once</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group col-md-6">
+                                <label for="editStartDate">Start Date:</label>
+                                <input type="date" class="form-control" id="editStartDate" name="start_date" required>
+                            </div>
+                            <div class="form-group col-md-6">
+                                <label for="editTimeline">Timeline (e.g., 8:00 AM to 5:00 PM):</label>
+                                <input type="text" class="form-control" id="editTimeline" name="timeline" placeholder="8:00 AM to 5:00 PM">
+                            </div>
+                            </div>
+
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Save changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Function to open and populate the Edit Modal
+        function openEditModal(taskId, workstation, description, doerId, frequency, startDate, timeline) {
+            // Set form action dynamically
+            const form = document.getElementById('editTaskForm');
+            form.action = '/admin/edit-task/' + taskId;
+
+            // Populate fields
+            document.getElementById('editTaskId').value = taskId;
+            document.getElementById('editWorkstation').value = workstation;
+            document.getElementById('editTaskDescription').value = description;
+            document.getElementById('editDoerId').value = doerId;
+            
+            // Note: The frequency selector below has long names ("Daily", "Weekly") but the task object uses short codes ('D', 'W', 'M', 'Y').
+            // We need to map the short code to the long name or adjust the option values in the edit modal to be consistent with the data.
+            // For now, we'll try to set the value directly. If it fails, you might need a mapping function.
+            // The new modal uses the short codes, which is generally better practice.
+            const editFrequencyMap = {
+                'D': 'Daily', 
+                'W': 'Weekly', 
+                'M': 'Monthly', 
+                'Y': 'Once' // Assuming 'Y' (Yearly) maps to the 'Once' option in your existing template, or this is an inconsistency.
+            };
+            document.getElementById('editFrequency').value = frequency; // Try setting short code directly
+            // Fallback for inconsistency:
+            if (!document.getElementById('editFrequency').value) {
+                document.getElementById('editFrequency').value = editFrequencyMap[frequency] || frequency;
+            }
+
+
+            document.getElementById('editStartDate').value = startDate;
+            document.getElementById('editTimeline').value = timeline; // Populate new field
+
+            // Show the modal using jQuery
+            $('#editTaskModal').modal('show');
+        }
+
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('taskSearch');
+            const tableBody = document.querySelector('.task-table tbody');
+            const rows = tableBody ? Array.from(tableBody.querySelectorAll('tr')) : [];
+
+            // 1. Client-side Search Logic
+            searchInput.addEventListener('keyup', function() {
+                const searchTerm = searchInput.value.toLowerCase();
+                let visibleRowCount = 0;
+
+                rows.forEach(row => {
+                    // Check text content across all columns
+                    const rowText = row.innerText.toLowerCase();
+                    if (rowText.includes(searchTerm)) {
+                        row.style.display = '';
+                        visibleRowCount++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+            // 2. The other logic relies on server-side data, which is fine.
+        });
+    </script>
+</body>
+</html>

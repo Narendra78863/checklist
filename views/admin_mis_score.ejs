@@ -1,0 +1,99 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('partials/head') %>
+    <title>Admin | MIS Score Report</title>
+    <style>
+        .mis-table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 20px;
+        }
+        .mis-table th, .mis-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+        .mis-table th {
+            background-color: #00bcd4; /* Cyan/Blue-Green Header */
+            color: white;
+            font-weight: bold;
+        }
+        .kra-row td {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+        .kpi-column {
+            background-color: #e0f7fa; /* Light cyan background for KPI details */
+        }
+        .person-name-cell {
+            vertical-align: top;
+            padding-top: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <%- include('partials/admin_nav') %>
+
+    <div class="container-fluid">
+        <h2 class="mt-3">MIS Score Report</h2>
+        <p>Performance review based on task completion and timeliness.</p>
+
+        <form method="GET" action="/admin/mis-score" class="row mb-3 align-items-end">
+            <div class="col-auto">
+                <label for="startDate" class="form-label">Start Date</label>
+                <input type="date" class="form-control" id="startDate" name="startDate" value="<%= startDate %>">
+            </div>
+            <div class="col-auto">
+                <label for="endDate" class="form-label">End Date</label>
+                <input type="date" class="form-control" id="endDate" name="endDate" value="<%= endDate %>">
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Filter Report</button>
+            </div>
+        </form>
+        
+        <% if (misReport.length === 0) { %>
+            <div class="alert alert-warning">No Doers or tasks found in the selected date range.</div>
+        <% } else { %>
+            <table class="mis-table">
+                <thead>
+                    <tr>
+                        <th rowspan="2">PERSON NAME</th>
+                        <th rowspan="2">KRA</th>
+                        <th rowspan="2">KPI</th>
+                        <th>Planned</th>
+                        <th>Actual</th>
+                        <th>% Actual</th>
+                    </tr>
+                    <tr>
+                        <th>(Current Period)</th>
+                        <th>(Current Period)</th>
+                        <th>(% Work Done)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% misReport.forEach(report => { %>
+                        <tr>
+                            <td rowspan="2" class="person-name-cell"><%= report.doerName %></td>
+                            <td>All work should be done</td>
+                            <td>% work not done (<%= report.kra1_kpi %>%)</td>
+                            <td><%= report.kra1_planned %></td>
+                            <td><%= report.kra1_actual %></td>
+                            <td><%= report.kra1_percentActual %>%</td>
+                        </tr>
+                        <tr>
+                            <td>All work should be done on time</td>
+                            <td>% work not done on time (<%= report.kra2_kpi %>%)</td>
+                            <td><%= report.kra2_planned %></td>
+                            <td><%= report.kra2_actual %></td>
+                            <td><%= report.kra2_percentActual %>%</td>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        <% } %>
+    </div>
+</body>
+</html>

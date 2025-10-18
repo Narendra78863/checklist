@@ -1,0 +1,8 @@
+# Dependency files
+node_modules/
+
+# Environment variables (Crucial for security!)
+.env
+
+# Uploaded files (These will be temporary on cloud servers)
+public/uploads/

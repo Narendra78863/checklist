@@ -1,0 +1,145 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Task | Admin Portal</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <style>
+        body { background-color: #f8f9fa; }
+        .container { max-width: 800px; margin-top: 50px; }
+        .card { padding: 30px; }
+        .header { background-color: #343a40; color: white; padding: 15px; border-radius: 5px 5px 0 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1 class="card-title text-center text-primary">✏️ Edit Recurring Task (ID: <%= task.id %>)</h1>
+            <hr>
+
+            <% if (message) { %>
+                <div class="alert alert-danger" role="alert">
+                    <%= message %>
+                </div>
+            <% } %>
+
+            <%
+                // Helper to pad numbers for two digits
+                const pad = (num) => String(num).padStart(2, '0');
+                
+                // 1. Determine Start Date String (YYYY-MM-DD)
+                const startDateString = task.start_date instanceof Date ? task.start_date.toISOString().split('T')[0] : task.start_date;
+                
+                // 2. Determine Time Part (HH:MM) - use task.timeline if available, otherwise default to 12:00
+                const timePart = task.timeline && task.timeline.length > 0 ? task.timeline : '12:00'; 
+                
+                // 3. Combine for datetime-local input
+                const datetimeLocalValue = `${startDateString}T${timePart}`;
+            %>
+
+            <form action="/admin/edit-task/<%= task.id %>" method="POST" id="editTaskForm">
+                
+                <div class="form-group">
+                    <label for="doer_id">Assign Doer:</label>
+                    <select class="form-control" id="doer_id" name="doer_id" required>
+                        <% users.forEach(user => { %>
+                            <option value="<%= user.id %>" <%= user.id === task.doer_id ? 'selected' : '' %>>
+                                <%= user.name %>
+                            </option>
+                        <% }) %>
+                    </select>
+                </div>
+            
+                <div class="form-group">
+                    <label for="workstation">Workstation / Location:</label>
+                    <input type="text" class="form-control" id="workstation" name="workstation" value="<%= task.workstation %>" required>
+                </div>
+            
+                <div class="form-group">
+                    <label for="task_description">Task Description:</label>
+                    <textarea class="form-control" id="task_description" name="task_description" rows="3" required><%= task.task_description %></textarea>
+                </div>
+              
+                <div class="form-group">
+                    <label for="full_timestamp">Start Date & Time:</label>
+                    <input type="datetime-local" class="form-control" id="full_timestamp" value="<%= datetimeLocalValue %>" required>
+                    <small class="form-text text-muted">Changing the start date &amp; time will reset the task schedule. Value format: YYYY-MM-DDTHH:MM</small>
+                </div>
+
+                <input type="hidden" name="start_date" id="start_date_hidden">
+                <input type="hidden" name="timeline" id="timeline_hidden">
+                
+                <div class="form-group">
+                    <label for="frequency">Frequency:</label>
+                    <select class="form-control" id="frequency" name="frequency" required>
+                        <% 
+                            const frequencyOptions = {
+                                'D': 'Daily (Skips Sundays)',
+                                'W': 'Weekly',
+                                'M': 'Monthly',
+                                'EM': 'Every other Month',
+                                'Q': 'Quarterly',
+                                'Y': 'Yearly',
+                                'H': 'Hourly',
+                                'O': 'One-time'
+                            };
+                            // Handle cases where task.frequency might be stored as 'Daily' instead of 'D'
+                            const currentFreq = (task.frequency.length > 1 && task.frequencyOptions) ? 
+                                Object.keys(frequencyOptions).find(key => frequencyOptions[key].startsWith(task.frequency)) || task.frequency : 
+                                task.frequency;
+
+                            Object.keys(frequencyOptions).forEach(code => {
+                                const name = frequencyOptions[code];
+                        %>
+                            <option value="<%= code %>" <%= code === currentFreq ? 'selected' : '' %>>
+                                <%= name %> (<%= code %>)
+                            </option>
+                        <% 
+                            }); 
+                        %>
+                    </select>
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <button type="submit" class="btn btn-primary btn-lg">Save Changes</button>
+                    <a href="/admin/dashboard" class="btn btn-secondary btn-lg">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('editTaskForm');
+            const fullTimestampInput = document.getElementById('full_timestamp');
+            const dateHiddenInput = document.getElementById('start_date_hidden');
+            const timeHiddenInput = document.getElementById('timeline_hidden');
+
+            // --- Initial Setup and Pre-fill ---
+            // The combined value (YYYY-MM-DDTHH:MM) is already set by EJS
+            const [initialDatePart, initialTimePart] = fullTimestampInput.value.split('T');
+            // Set initial hidden values
+            dateHiddenInput.value = initialDatePart; 
+            timeHiddenInput.value = initialTimePart; 
+
+            // --- Submission Logic ---
+            form.addEventListener('submit', function(event) {
+                const fullValue = fullTimestampInput.value;
+                
+                if (fullValue) {
+                    // Split the YYYY-MM-DDTHH:MM value from datetime-local
+                    const [datePart, timePart] = fullValue.split('T');
+                    
+                    // Update the hidden fields which are actually submitted to the server
+                    dateHiddenInput.value = datePart;
+                    timeHiddenInput.value = timePart;
+                    // The form will now submit with start_date=YYYY-MM-DD and timeline=HH:MM
+                } else {
+                    event.preventDefault(); // Should not happen due to 'required' attribute
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doer Portal - <%= userName %></title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f4f9; color: #333; }
+        .container { max-width: 1200px; margin: auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1 { color: #0056b3; border-bottom: 2px solid #0056b3; padding-bottom: 10px; }
+        .header-info { margin-bottom: 20px; padding: 10px; background-color: #e9ecef; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+        .header-info p { margin: 0; }
+        
+        /* === CRITICAL SCROLLING FIXES START === */
+        .table-wrapper {
+            max-height: 400px; /* Fixed maximum height */
+            overflow-y: auto; /* Enable vertical scrolling */
+            margin-top: 20px;
+            border: 1px solid #ddd; 
+            border-radius: 4px;
+        }
+        .task-table { 
+            width: 100%;
+            border-collapse: collapse; 
+        }
+        .task-table th, .task-table td { 
+            padding: 12px;
+            text-align: left; 
+            border: none; /* Remove table borders */
+        }
+        .task-table th { 
+            background-color: #0056b3;
+            color: white; 
+            position: sticky; /* CRITICAL: Make headers stick */
+            top: 0;
+            z-index: 10;
+            border-bottom: 2px solid #0056b3;
+        }
+        .task-table td {
+            background-color: #fff;
+            border-bottom: 1px solid #eee; /* Use a bottom border for rows */
+        }
+        .task-table tr:nth-child(even) td { background-color: #f2f2f2; }
+        /* === CRITICAL SCROLLING FIXES END === */
+
+        .delay-red { color: #dc3545; font-weight: bold; }
+        
+        /* Action Button Styles */
+        .action-button { 
+            background-color: #28a745;
+            color: white; 
+            border: none; 
+            padding: 8px 12px; 
+            text-align: center; 
+            text-decoration: none; 
+            display: inline-block; 
+            font-size: 14px; 
+            margin: 4px 2px; 
+            cursor: pointer;
+            border-radius: 4px; 
+        }
+        .action-button:hover:not(:disabled) { background-color: #218838; }
+        .action-button:disabled { background-color: #6c757d; cursor: not-allowed; } 
+        
+        .logout-link { color: #dc3545; text-decoration: none; padding: 8px 12px; border: 1px solid #dc3545; border-radius: 4px; }
+        .logout-link:hover { background-color: #dc3545; color: white; }
+
+        /* Blink styles */
+        @keyframes blink {
+            0% { background-color: #dc3545; } 
+            50% { background-color: #ffc107; } 
+            100% { background-color: #dc3545; }
+        }
+        .blink {
+            animation: blink 1s linear infinite;
+        }
+
+        /* Dashboard Header and Controls */
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 10px 0;
+            flex-wrap: wrap; /* Allow wrapping on small screens */
+            gap: 15px; /* Spacing between elements */
+        }
+        .search-group {
+            display: flex;
+            width: 300px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .search-group input {
+            flex-grow: 1;
+            padding: 8px;
+            border: none;
+            outline: none;
+        }
+        .search-group span {
+            background: #eee;
+            padding: 8px 12px;
+        }
+        .badge-warning {
+            background-color: #ffc107;
+            color: #333;
+            padding: 4px 8px;
+            border-radius: 10px;
+        }
+        /* Date Filter Form styles */
+        .date-filter-form {
+            display: flex;
+            gap: 10px; 
+            align-items: center;
+        }
+        .date-filter-form label {
+            font-weight: bold;
+        }
+        .date-filter-form input[type="date"] {
+            padding: 5px;
+            border-radius: 4px; 
+            border: 1px solid #ccc;
+        }
+        .btn-filter {
+            background-color: #007bff;
+            color: white; 
+            border: none; 
+            padding: 6px 12px; 
+            border-radius: 4px; 
+            cursor: pointer;
+        }
+        .btn-refresh {
+            background-color: #ffc107;
+            color: #333; 
+            border: none; 
+            padding: 6px 12px; 
+            border-radius: 4px; 
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>👋 Welcome to the Doer Portal</h1>
+        <div class="header-info">
+            <p><strong>User:</strong> <%= userName %> (<%= userRole %>)</p>
+            <p><a href="/logout" class="logout-link">Logout</a></p>
+        </div>
+
+        <div class="dashboard-header">
+            
+            <div class="search-group">
+                <input type="text" id="taskSearch" placeholder="Search ID, Workstation, Description...">
+                <span>🔍</span>
+            </div>
+
+            <form id="dateRangeForm" action="/dashboard" method="GET" class="date-filter-form">
+                <label for="startDate">From:</label>
+                <input type="date" id="startDate" name="startDate" value="<%= startDate || '' %>" required>
+                
+                <label for="endDate">To:</label>
+                <input type="date" id="endDate" name="endDate" value="<%= endDate || '' %>" required>
+                
+                <button type="submit" class="btn-filter">Filter</button>
+            </form>
+            
+            <div class="date-filter-form">
+                <h4>Pending Tasks: <span class="badge-warning" id="pendingCount"><%= pendingCount || tasks.length %></span></h4>
+                <button onclick="window.location.href='/dashboard'" class="btn-refresh">🔄 Refresh</button>
+            </div>
+        </div>
+        
+        <%
+            const formatDateTime = (dateString) => {
+                if (!dateString) return 'N/A';
+                // Ensure the date string is ISO-like for robust parsing (replaces space with 'T')
+                const cleanDateString = dateString.toString().replace(' ', 'T'); 
+                
+                // Convert to Date object
+                const date = new Date(cleanDateString);
+                
+                if (isNaN(date.getTime())) {
+                    return 'Invalid Date'; // Return clear error if still unparseable
+                }
+
+                // Format to a readable local datetime string
+                return date.toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false // Use 24-hour format
+                });
+            };
+        %>
+        
+        <% if (tasks.length === 0) { %>
+            <p>You have no pending tasks scheduled in the selected date range (<%= startDate %> to <%= endDate %>).</p>
+        <% } else { %>
+            <div class="table-wrapper">
+                <table class="task-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Workstation</th>
+                            <th>Description</th>
+                            <th>Planned Date & Time</th>
+                            <th>Frequency</th>
+                            <th>Status</th>
+                            <th>Delay (Days)</th> <th>Action</th>
+                            <th style="width: 100px;">Capture Photo</th> </tr>
+                        </tr>
+                    </thead>
+                    <tbody>
+    <% tasks.forEach(task => { %>
+        <tr>
+            <td><%= task.id %></td>
+            <td><%= task.workstation %></td>
+            <td><%= task.task_description %></td>
+            <td><%= formatDateTime(task.planned_date_display) %></td> 
+            <td><%= task.frequency %></td>
+            <td><%= task.status %></td>
+            <td>
+                <%
+                    const delayValue = parseFloat(task.delayDays);
+                    let delayClass = '';
+
+                    // Determine CSS class based on decimal days
+                    if (delayValue > 0.1) {
+                        delayClass = 'delay-red blink'; // Blink for delay > 0.1 days
+                    } else if (delayValue > 0) {
+                        delayClass = 'delay-red'; // Red for any delay
+                    }
+                    
+                    // Display delay in decimal days format
+                    const displayDelay = (delayValue > 0) ? task.delayDays : '0.00';
+                %>
+                <span class="<%= delayClass %>">
+                    <%= displayDelay %>
+                </span>
+            </td>
+            
+            <td>
+                <% if (task.status !== 'completed' && !task.photo_url) { %>
+                    <a href="/doer/task/capture/<%= task.id %>/<%= task.planned_date_display %>" class="action-button capture-button">
+                        Capture Photo
+                    </a>
+                <% } else if (task.photo_url) { %>
+                    <a href="<%= task.photo_url %>" target="_blank" class="view-photo-link">
+                        View Photo
+                    </a>
+                <% } else { %>
+                    N/A
+                <% } %>
+            </td>
+            
+            <td>
+                <form action="/complete-task" method="POST">
+                    <input type="hidden" name="baseTaskId" value="<%= task.id %>"> 
+                    <input type="hidden" name="instanceDate" value="<%= task.planned_date_display %>">
+                    
+                    <button type="submit" class="action-button complete-button" 
+                        <% if (task.status === 'completed') { %> disabled <% } %>>
+                        <%= task.status === 'completed' ? 'Completed' : 'Mark as Complete' %>
+                    </button>
+                </form>
+            </td>
+        </tr>
+    <% }) %>
+</tbody>
+                </table>
+            </div>
+        <% } %>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('taskSearch');
+            const tableBody = document.querySelector('.task-table tbody');
+            const rows = tableBody ? Array.from(tableBody.querySelectorAll('tr')) : [];
+
+            searchInput.addEventListener('keyup', function() {
+                const searchTerm = searchInput.value.toLowerCase();
+                
+                rows.forEach(row => {
+                    // Check text content across all columns
+                    const rowText = row.innerText.toLowerCase();
+                    if (rowText.includes(searchTerm)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

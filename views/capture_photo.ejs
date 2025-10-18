@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Capture Photo for Task <%= taskId %></title>
+    <style>
+        /* Basic styling */
+        .camera-container { width: 100%; max-width: 600px; margin: 20px auto; text-align: center; }
+        video { width: 100%; height: auto; border: 1px solid #ccc; }
+        canvas { display: none; }
+    </style>
+</head>
+<body>
+    <div class="camera-container">
+    <h2>Task Photo Evidence: Task <%= taskId %></h2>
+    <video id="video" autoplay></video>
+    <button id="snap">Snap Photo</button>
+    <canvas id="canvas"></canvas>
+    <img id="preview" style="display: none; max-width: 100%; margin-top: 10px;">
+
+    <form id="photoForm" action="/doer/task/capture/<%= taskId %>/<%= instanceDate %>" method="POST" enctype="multipart/form-data" style="margin-top: 20px; display: none;">
+        <input type="file" name="taskPhoto" id="fileInput" accept="image/*" required style="display: none;"> 
+        <button type="submit">Upload Evidence</button>
+    </form>
+    
+    <p><a href="/doer/dashboard">Cancel and Go Back</a></p>
+</div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const snap = document.getElementById('snap');
+        const preview = document.getElementById('preview');
+        const photoForm = document.getElementById('photoForm');
+        const base64PhotoInput = document.getElementById('base64Photo');
+        const fileInput = document.getElementById('fileInput');
+        const uploadButton = photoForm.querySelector('button[type="submit"]');
+
+        // Access the camera
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => {
+                video.srcObject = stream;
+            })
+            .catch(err => {
+                // Fallback: If camera access fails, prompt for file upload
+                alert("Camera access denied or failed. Please upload a file instead.");
+                video.style.display = 'none';
+                snap.style.display = 'none';
+                fileInput.style.display = 'block';
+                photoForm.style.display = 'block';
+            });
+
+        // Snap photo function
+        snap.addEventListener('click', () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // Convert canvas image to Blob, then submit via hidden file input
+            canvas.toBlob(blob => {
+                const file = new File([blob], "task_photo.png", { type: "image/png" });
+                
+                // Use a DataTransfer object to assign the file to the input
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                fileInput.files = dataTransfer.files;
+
+                // Show preview and upload button
+                preview.src = URL.createObjectURL(blob);
+                preview.style.display = 'block';
+                video.style.display = 'none';
+                snap.style.display = 'none';
+                
+                photoForm.style.display = 'block';
+
+            }, 'image/png');
+        });
+    </script>
+</body>
+</html>

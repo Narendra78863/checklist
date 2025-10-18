@@ -1,0 +1,81 @@
+﻿<% if (message) { %>
+    <% 
+        // Determine alert class based on message content
+        const alertClass = message.startsWith('Success') ? 'success' : 'danger'; 
+    %>
+    <div class="alert alert-<%= alertClass %>" role="alert">
+        <%= message.replace('Success: ', '').replace('Error: ', '') %>
+    </div>
+<% } %>
+
+<form action="/admin/assign-task" method="POST" class="needs-validation" novalidate>
+    <div class="form-row">
+        <div class="form-group col-md-4">
+            <label for="doer_id">Assign to Doer</label>
+            <select id="doer_id" name="doer_id" class="form-control" required>
+                <option value="">Select a Doer</option>
+                <% users.forEach(user => { %>
+                    <option value="<%= user.id %>"><%= user.name %> (ID: <%= user.id %>)</option>
+                <% }); %>
+            </select>
+            <div class="invalid-feedback">Please select a Doer.</div>
+        </div>
+
+        <div class="form-group col-md-4">
+            <label for="workstation">Workstation/Location</label>
+            <input type="text" id="workstation" name="workstation" class="form-control" placeholder="e.g., Line 5, CM" required>
+            <div class="invalid-feedback">Workstation is required.</div>
+        </div>
+        
+        <div class="form-group col-md-4">
+            <label for="frequency">Frequency</label>
+            <select id="frequency" name="frequency" class="form-control" required>
+                <option value="">Select Frequency</option>
+                <option value="D">Daily (Skips Sundays)</option>
+                <option value="W">Weekly</option>
+                <option value="M">Monthly</option>
+                <option value="EM">Every other Month</option>
+                <option value="Q">Quarterly</option>
+                <option value="Y">Yearly</option>
+                <option value="H">Hourly</option>
+                <option value="O">One-time</option>
+            </select>
+            <div class="invalid-feedback">Frequency is required.</div>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="task_description">Task Description</label>
+        <textarea id="task_description" name="task_description" class="form-control" rows="3" required></textarea>
+        <div class="invalid-feedback">Task description is required.</div>
+    </div>
+
+    <div class="form-row">
+        <div class="form-group col-md-12">
+            <label for="start_date">Start Date (Initial Recurrence Date)</label>
+            <input type="datetime-local" id="start_date" name="start_date" class="form-control" required>
+            <div class="invalid-feedback">A start date is required.</div>
+        </div>
+
+    </div>
+
+    <button type="submit" class="btn btn-primary mt-3">Assign Task</button>
+</form>
+
+<script>
+    (function() {
+      'use strict';
+      window.addEventListener('load', function() {
+        var forms = document.getElementsByClassName('needs-validation');
+        var validation = Array.prototype.filter.call(forms, function(form) {
+          form.addEventListener('submit', function(event) {
+            if (form.checkValidity() === false) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+            form.classList.add('was-validated');
+          }, false);
+        });
+      }, false);
+    })();
+</script>
