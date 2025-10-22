@@ -6,6 +6,9 @@ require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const session = require('express-session');
 const moment = require('moment-timezone'); // FIX 1: CRITICAL: Ensure moment-timezone is imported
+if (process.env.NODE_ENV !== 'production') {
+    require('dotenv').config();
+}
 
 const db = require('./db');
 const { generateUpcomingTasks } = require('./taskScheduler');
@@ -23,10 +26,10 @@ const frequencyMap = {
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(session({
-    secret: 'YourSecretKeyForSessions',
+    secret: process.env.SESSION_SECRET || 'fallback_secret_for_dev_only',
     resave: false,
     saveUninitialized: true,
-    cookie: { secure: false }
+    cookie: { secure: process.env.NODE_ENV === 'production' }
 }));
 
 app.set('view engine', 'ejs');
@@ -901,5 +904,5 @@ app.get('/logout', (req, res) => {
 });
 
 app.listen(port, () => {
-    console.log(`Server is running on http://localhost:${port}`);
+    console.log(`Server listening on port ${port} in ${process.env.NODE_ENV || 'development'} mode.`);
 });

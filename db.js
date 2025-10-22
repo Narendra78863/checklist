@@ -1,20 +1,25 @@
-// db.js
+// db.js (REQUIRED FOR AIVEN/RENDER DEPLOYMENT)
 
 const mysql = require('mysql2');
-// Load environment variables from .env file
-require('dotenv').config(); 
+
+// IMPORTANT: We remove the unconditional require('dotenv').config() here. 
+// It will now be conditionally loaded in app.js only for local development.
+
+const DB_URI = process.env.DATABASE_URL;
+
+if (!DB_URI) {
+    // This will stop the app if the connection string isn't found
+    throw new Error("CRITICAL: DATABASE_URL environment variable is not set. Please set it on Render.");
+}
 
 const pool = mysql.createPool({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
+    // Use the entire URI string. This is the only way to reliably enforce 
+    // the 'ssl-mode=REQUIRED' setting needed for Aiven/Render connection.
+    uri: DB_URI, 
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
-    // FIX: Remove explicit timezone setting. We will handle IST formatting 
-    // explicitly in app.js and submit the IST string directly to the DB.
-    // timezone: 'Z' or null is often safer here.
+    // Store all data in UTC in the database
     timezone: 'Z' 
 });
 
@@ -24,7 +29,7 @@ module.exports = pool.promise();
 // Optional: Test the connection on load
 pool.getConnection((err, connection) => {
     if (err) {
-        console.error('Database connection FAILED: Please ensure MySQL is running and credentials are correct.', err.stack);
+        console.error('Database connection FAILED. Check DATABASE_URL and network rules.', err.stack);
         return;
     }
     console.log('Database connection SUCCESSFUL.');
